@@ -14,35 +14,54 @@ import java.util.concurrent.atomic.AtomicLong;
 public class App {
 
     private static final Calculator CALC = new Calculator();
-    private static final Map&lt;String, AtomicLong&gt; REQUESTS = new TreeMap&lt;&gt;();
+
+    private static final Map<String, AtomicLong> REQUESTS =
+            new TreeMap<>();
 
     public static void main(String[] args) throws IOException {
-        String regNo = System.getenv().getOrDefault("REG_NO", "unknown");
 
-        HttpServer server = HttpServer.create(new InetSocketAddress(8080), 0);
+        String regNo = System.getenv()
+                .getOrDefault("REG_NO", "unknown");
+
+        HttpServer server = HttpServer.create(
+                new InetSocketAddress(8080), 0);
 
         server.createContext("/", ex -> send(ex, "/", 200,
                 "ShopCalc - RegNo: " + regNo + "\n"));
 
-        server.createContext("/health", ex -> send(ex, "/health", 200, "OK\n"));
-        server.createContext("/add", ex -> calc(ex, "add"));
-        server.createContext("/subtract", ex -> calc(ex, "subtract"));
-        server.createContext("/multiply", ex -> calc(ex, "multiply"));
-        server.createContext("/divide", ex -> calc(ex, "divide"));
+        server.createContext("/health",
+                ex -> send(ex, "/health", 200, "OK\n"));
+
+        server.createContext("/add",
+                ex -> calc(ex, "add"));
+
+        server.createContext("/subtract",
+                ex -> calc(ex, "subtract"));
+
+        server.createContext("/multiply",
+                ex -> calc(ex, "multiply"));
+
+        server.createContext("/divide",
+                ex -> calc(ex, "divide"));
+
         server.createContext("/metrics", App::metrics);
 
         // R1: Personalised score endpoint
         server.createContext("/score", App::score);
 
         server.start();
+
         System.out.println("ShopCalc running on port 8080");
     }
 
-    private static void calc(HttpExchange ex, String op) throws IOException {
+    private static void calc(HttpExchange ex, String op)
+            throws IOException {
+
         String path = "/" + op;
 
         try {
-            Map&lt;String, String&gt; q = query(ex.getRequestURI().getRawQuery());
+            Map<String, String> q =
+                    query(ex.getRequestURI().getRawQuery());
 
             int a = Integer.parseInt(q.get("a"));
             int b = Integer.parseInt(q.get("b"));
@@ -57,14 +76,18 @@ public class App {
             send(ex, path, 200, r + "\n");
 
         } catch (RuntimeException e) {
-            send(ex, path, 400, "Error: " + e.getMessage() + "\n");
+            send(ex, path, 400,
+                    "Error: " + e.getMessage() + "\n");
         }
     }
 
     // Personalised score handler
-    private static void score(HttpExchange ex) throws IOException {
+    private static void score(HttpExchange ex)
+            throws IOException {
+
         try {
-            Map&lt;String, String&gt; q = query(ex.getRequestURI().getRawQuery());
+            Map<String, String> q =
+                    query(ex.getRequestURI().getRawQuery());
 
             int x = Integer.parseInt(q.get("x"));
             int result = CALC.score(x);
@@ -76,15 +99,22 @@ public class App {
         }
     }
 
-    /** Prometheus text format: one counter per endpoint. */
-    private static void metrics(HttpExchange ex) throws IOException {
+    // Prometheus metrics
+    private static void metrics(HttpExchange ex)
+            throws IOException {
+
         StringBuilder sb = new StringBuilder();
 
-        sb.append("# HELP shopcalc_requests_total Requests handled by this replica.\n");
+        sb.append("# HELP shopcalc_requests_total ")
+          .append("Requests handled by this replica.\n");
+
         sb.append("# TYPE shopcalc_requests_total counter\n");
 
         synchronized (REQUESTS) {
-            for (Map.Entry&lt;String, AtomicLong&gt; e : REQUESTS.entrySet()) {
+
+            for (Map.Entry<String, AtomicLong> e
+                    : REQUESTS.entrySet()) {
+
                 sb.append("shopcalc_requests_total{endpoint=\"")
                   .append(e.getKey())
                   .append("\"} ")
@@ -93,9 +123,12 @@ public class App {
             }
         }
 
-        byte[] bytes = sb.toString().getBytes(StandardCharsets.UTF_8);
+        byte[] bytes =
+                sb.toString().getBytes(StandardCharsets.UTF_8);
 
-        ex.getResponseHeaders().set("Content-Type", "text/plain; version=0.0.4");
+        ex.getResponseHeaders().set(
+                "Content-Type", "text/plain; version=0.0.4");
+
         ex.sendResponseHeaders(200, bytes.length);
 
         try (OutputStream os = ex.getResponseBody()) {
@@ -103,32 +136,43 @@ public class App {
         }
     }
 
-    static Map&lt;String, String&gt; query(String raw) {
-        Map&lt;String, String&gt; m = new HashMap&lt;&gt;();
+    // Parse query parameters
+    static Map<String, String> query(String raw) {
+
+        Map<String, String> m = new HashMap<>();
 
         if (raw == null) {
             return m;
         }
 
         for (String pair : raw.split("&")) {
+
             String[] kv = pair.split("=", 2);
+
             m.put(kv[0], kv.length > 1 ? kv[1] : "");
         }
 
         return m;
     }
 
-    static void send(HttpExchange ex, String endpoint, int code, String body)
+    // Send HTTP response
+    static void send(HttpExchange ex, String endpoint,
+                     int code, String body)
             throws IOException {
 
         synchronized (REQUESTS) {
-            REQUESTS.computeIfAbsent(endpoint, k -> new AtomicLong())
+
+            REQUESTS.computeIfAbsent(
+                    endpoint, k -> new AtomicLong())
                     .incrementAndGet();
         }
 
-        byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+        byte[] bytes =
+                body.getBytes(StandardCharsets.UTF_8);
 
-        ex.getResponseHeaders().set("Content-Type", "text/plain; charset=utf-8");
+        ex.getResponseHeaders().set(
+                "Content-Type", "text/plain; charset=utf-8");
+
         ex.sendResponseHeaders(code, bytes.length);
 
         try (OutputStream os = ex.getResponseBody()) {
